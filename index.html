@@ -495,11 +495,31 @@ body,#calculator{background:white}
 </footer>
 
 <script>
-const form=document.getElementById('evaluationForm'),
-$=id=>document.getElementById(id),
-v=id=>Number($(id).value||0),
-money=x=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:0}).format(x),
-fmt=x=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(x);
+const form = document.getElementById('evaluationForm'),
+$ = id => document.getElementById(id),
+v = id => Number($(id).value || 0);
+
+// Форматирование денежных показателей с выводом копеек
+function money(x) {
+    return new Intl.NumberFormat('ru-RU', {
+        style: 'currency',
+        currency: 'RUB',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    }).format(x);
+}
+
+// Форматирование остальных числовых показателей
+function fmt(x) {
+    return new Intl.NumberFormat('ru-RU', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2
+    }).format(x);
+}
+
+// Округление денежных значений до копеек
+const roundMoney = x =>
+    Math.round((x + Number.EPSILON) * 100) / 100;
 
 function check(min,max,err){
 return {
@@ -521,17 +541,46 @@ return;
 const oldT=check('oldMin','oldMax','oldError'),
 newT=check('newMin','newMax','newError');
 
-const oldLabor=v('count')*v('oldTime')*v('hourCost')/60,
-newLabor=v('count')*v('newTime')*v('hourCost')/60;
+ // Расчёт годовых трудозатрат
+    const oldLabor = roundMoney(
+        v('count') * v('oldTime') * v('hourCost') / 60
+    );
 
-const oldA=v('oldMaint')+v('oldVerify')+v('oldRepair')+oldLabor,
-newA=v('newMaint')+v('newVerify')+v('newRepair')+newLabor,
-capital=v('price')+v('install')+v('setup'),
-effect=oldA-newA,
-payback=effect>0?capital/effect:Infinity,
-total=effect*v('life')-capital,
-tech=newT.range&&newT.accuracy,
-econ=effect>0&&payback<=v('limit')&&total>0;
+    const newLabor = roundMoney(
+        v('count') * v('newTime') * v('hourCost') / 60
+    );
+
+    // Расчёт годовых эксплуатационных затрат
+    const oldA = roundMoney(
+        v('oldMaint') + v('oldVerify') + v('oldRepair') + oldLabor
+    );
+
+    const newA = roundMoney(
+        v('newMaint') + v('newVerify') + v('newRepair') + newLabor
+    );
+
+    // Первоначальные затраты
+    const capital = roundMoney(
+        v('price') + v('install') + v('setup')
+    );
+
+    // Годовой экономический эффект
+    const effect = roundMoney(oldA - newA);
+
+    // Расчёт срока окупаемости
+    const payback = effect > 0
+        ? capital / effect
+        : Infinity;
+
+    // Экономический эффект за весь срок эксплуатации
+    const total = roundMoney(effect * v('life') - capital);
+
+    // Проверка технического и экономического соответствия
+    const tech = newT.range && newT.accuracy;
+
+    const econ = effect > 0 &&
+        payback <= v('limit') &&
+        total > 0;
 
 $('placeholder').style.display='none';
 $('resultbody').classList.add('show');
